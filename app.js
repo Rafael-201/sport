@@ -32,20 +32,27 @@ function buildZones() {
   const svg = $("#zones");
   svg.innerHTML = S.data.seances.map((s) => `<path d="${esc(s.zone)}" data-s="${esc(s.id)}" role="button" tabindex="0" aria-label="Séance ${esc(s.nom)}"></path>`).join("");
 }
+let lineT;
 function setOpen(id) {
   if (id && !seance(id)) id = "";
+  const changed = id !== S.open;
   S.open = id;
   stage.dataset.open = id;
   stage.dataset.hover = "";
   renderSeances();
-  drawLine(true);
+  if (changed && id && !reduced.matches) {
+    // la séance glisse en place, puis la ligne se trace depuis sa position finale
+    const b = $("#seances"); b.classList.add("entre"); setTimeout(() => b.classList.remove("entre"), 600);
+    $("#ligne-arriere").innerHTML = ""; $("#ligne-avant").innerHTML = "";
+    clearTimeout(lineT); lineT = setTimeout(() => drawLine(true), 480);
+  } else drawLine(changed);
 }
 function go(id) {
   if (id) { if (location.hash !== "#" + id) location.hash = id; else setOpen(id); }
   else { history.pushState(null, "", location.pathname + location.search); setOpen(""); }
 }
 
-/* La ligne : du bord droit de l'onglet ouvert jusqu'au muscle principal. Pour le dos, elle est tracée
+/* La ligne, droite : du bord droit de la séance ouverte jusqu'au muscle principal. Pour le dos, elle est tracée
    sous le calque « devant » : elle passe derrière le mannequin de face. */
 function drawLine(animate) {
   const back = $("#ligne-arriere"), front = $("#ligne-avant");
@@ -55,8 +62,7 @@ function drawLine(animate) {
   const sr = stage.getBoundingClientRect(), hr = head.getBoundingClientRect();
   const x1 = ((hr.right - sr.left) / sr.width) * W, y1 = ((hr.top + hr.height / 2 - sr.top) / sr.height) * H;
   const [ax, ay] = s.ancre;
-  const dx = ax - x1;
-  const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx * 0.42).toFixed(1)} ${y1.toFixed(1)}, ${(ax - dx * 0.38).toFixed(1)} ${ay}, ${ax} ${ay}`;
+  const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${ax} ${ay}`;
   const svg = s.derriere ? back : front;
   svg.style.setProperty("--c", s.couleur);
   svg.innerHTML = `<path class="trait halo" d="${d}"/><path class="trait" d="${d}"/><circle class="anneau" cx="${ax}" cy="${ay}" r="8"/><circle class="point" cx="${ax}" cy="${ay}" r="4.5"/>`;
@@ -66,10 +72,6 @@ function drawLine(animate) {
 }
 
 /* ---------- les séances ---------- */
-function lastLine(id) {
-  const e = entriesOf(id)[0];
-  return e ? `Dernière : <b>${esc(shortDate(e.date))}</b> · ${entriesOf(id).length} notée${entriesOf(id).length > 1 ? "s" : ""}` : "Aucune séance notée";
-}
 function entreeHtml(e, showType) {
   const t = typeOf(e.seance);
   return `<div class="entree" style="--c:${esc(t.couleur)}"><div class="d">${showType ? `<span>${esc(t.nom)}</span> · ` : ""}<span>${esc(longDate(e.date))}</span><span class="grow"></span><button class="suppr" data-act="suppr" data-id="${esc(e.id)}">Supprimer</button></div><p>${esc(e.texte)}</p></div>`;
@@ -77,14 +79,8 @@ function entreeHtml(e, showType) {
 function renderSeances() {
   const box = $("#seances");
   const s = seance(S.open);
-  box.classList.toggle("ouvert", !!s);
-  if (!s) {
-    box.innerHTML = S.data.seances.map((x) => `<button class="tab" data-act="open" data-s="${esc(x.id)}" style="--c:${esc(x.couleur)}">
-      <span class="t"><span class="dot"></span><h2>${esc(x.titre)}</h2></span>
-      <span class="m">${esc(x.muscles.join(" · "))}</span>
-      <span class="last">${lastLine(x.id)}</span></button>`).join("");
-    return;
-  }
+  box.hidden = !s;
+  if (!s) { box.innerHTML = ""; return; }
   const list = entriesOf(s.id);
   box.innerHTML = `<article class="panneau" style="--c:${esc(s.couleur)}" aria-label="Séance ${esc(s.nom)}">
     <div class="head"><span class="dot"></span><h2>${esc(s.nom)}</h2><span class="grow"></span><button class="close" data-act="close" aria-label="Fermer la séance">×</button></div>
@@ -168,8 +164,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
   if (a === "calbg" && e.target !== b) return;
-  if (a === "open") go(b.dataset.s);
-  else if (a === "close") go("");
+  if (a === "close") go("");
   else if (a === "suppr") {
     const ent = S.carnet.find((x) => x.id === b.dataset.id);
     if (!ent) return;
@@ -210,8 +205,6 @@ const zones = $("#zones");
 zones.addEventListener("click", (e) => { const p = e.target.closest("path[data-s]"); if (p) go(p.dataset.s); });
 zones.addEventListener("pointerover", (e) => { const p = e.target.closest("path[data-s]"); if (p && !S.open) stage.dataset.hover = p.dataset.s; });
 zones.addEventListener("pointerout", (e) => { if (e.target.closest("path[data-s]")) stage.dataset.hover = ""; });
-$("#seances").addEventListener("pointerover", (e) => { const t = e.target.closest(".tab"); if (t && !S.open) stage.dataset.hover = t.dataset.s; });
-$("#seances").addEventListener("pointerout", (e) => { if (e.target.closest(".tab")) stage.dataset.hover = ""; });
 addEventListener("hashchange", () => setOpen(location.hash.slice(1)));
 addEventListener("popstate", () => setOpen(location.hash.slice(1)));
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => drawLine(false), 80); });
@@ -232,7 +225,7 @@ addEventListener("pageshow", (ev) => { if (ev.persisted) veil.getAnimations().fo
 function place() {
   const sec = $("#seances"), cal = $("#cal"), scene = document.querySelector(".scene");
   if (narrow.matches) { if (sec.parentElement !== scene) stage.after(sec); if (cal.previousElementSibling !== sec) sec.after(cal); }
-  else if (sec.parentElement !== stage) { stage.insertBefore(sec, $("#indice")); scene.append(cal); }
+  else if (sec.parentElement !== stage) { stage.append(sec); scene.append(cal); }
   drawLine(false);
 }
 narrow.addEventListener("change", place);
@@ -242,7 +235,5 @@ place();
 fetch("data/scene.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
   S.data = d; buildZones(); renderCal();
   setOpen(location.hash.slice(1));
-  // la ligne se trace après l'entrée de la page
-  if (S.open) setTimeout(() => drawLine(true), 450);
-}).catch(() => { $("#seances").innerHTML = `<p class="vide">La scène n'a pas pu se charger. Recharge la page.</p>`; });
+}).catch(() => { const b = $("#seances"); b.hidden = false; b.innerHTML = `<p class="vide">La scène n'a pas pu se charger. Recharge la page.</p>`; });
 }

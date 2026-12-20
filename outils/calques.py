@@ -23,3 +23,13 @@ front=cv2.GaussianBlur(cv2.imread('front.png',0),(0,0),1.0).astype(np.float32)/2
 a=lit['dos'][...,None]
 state=(rgb*a+sombre*(1-a)).astype(np.uint8)
 save(state,'dos-devant.webp',86,(front*255).astype(np.uint8))
+# contours cliquables (écrits dans zones.json, à recopier dans data/scene.json)
+import json
+def paths(m):
+    cnts,_=cv2.findContours(m,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE); out=[]
+    for c in cnts:
+        if cv2.contourArea(c)<150: continue
+        c=cv2.approxPolyDP(c,1.6,True).reshape(-1,2)
+        out.append('M'+' L'.join(f'{x} {y}' for x,y in c)+' Z')
+    return ' '.join(out)
+json.dump({s:paths(cv2.dilate(cv2.imread(f's_{s}.png',0),np.ones((5,5),np.uint8))) for s in ('pecs','dos','jambes')},open('zones.json','w'))

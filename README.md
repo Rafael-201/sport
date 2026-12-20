@@ -6,7 +6,7 @@ Mon carnet de séances, ouvert depuis le banc de musculation du Centre de contr�
   - les **épaules et les pecs** → séance **Pecs** (pectoraux, épaules avant, triceps) ;
   - le **dos et les biceps** → séance **Dos** (dos, arrière d'épaules, biceps, avant-bras) ;
   - les **jambes** → séance **Jambes** (quadriceps, ischio-jambiers, mollets).
-- **Une séance ouverte** s'affiche à gauche de l'image, reliée par une ligne lumineuse à son muscle principal (pour le dos, la ligne passe derrière le mannequin). Seuls les muscles travaillés gardent leurs couleurs, le reste s'assombrit.
+- **À l'arrivée**, seuls le mannequin et le calendrier sont visibles. Un clic sur une partie du corps fait apparaître sa séance, une seule à la fois, à gauche de l'image, dans un cadre carré relié au muscle principal par une ligne droite lumineuse (pour le dos, la ligne passe derrière le mannequin). Seuls les muscles travaillés gardent leurs couleurs, le reste s'assombrit.
 - **Le carnet** : dans chaque séance, on écrit le résumé de ce qu'on a fait, avec sa date. Les séances notées s'affichent sous le formulaire.
 - **Le calendrier**, en bas à droite, montre le mois en cours. Un clic l'agrandit : on y voit les séances de chaque jour et on peut en inscrire (Pecs, Dos, Jambes, Course à pied, Autre). « Exporter » et « Importer » permettent de sauvegarder le carnet ou de le passer d'un appareil à l'autre.
 
@@ -26,4 +26,4 @@ outils/                           non publié : l'image source et les scripts qu
 
 ## Changer l'image ou les muscles d'une séance
 
-Dans `outils/` (Python avec OpenCV et Pillow), avec l'image dans `src.png` : `regions.py` découpe les silhouettes et les muscles (polygones à ajuster si le cadrage change), puis `calques.py assets/` refait les calques. Les contours cliquables de `data/scene.json` viennent des mêmes découpes.
+Dans `outils/` (Python avec OpenCV et Pillow), avec l'image dans `src.png` et son masque de peau dans `skin.png` : `silhouettes.py` découpe les deux silhouettes, `regions.py` les muscles (polygones à ajuster si le cadrage change), puis `calques.py assets/` refait les calques et écrit `zones.json`, les contours cliquables à recopier dans `data/scene.json`.
