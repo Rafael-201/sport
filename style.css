@@ -1,0 +1,166 @@
+/* Sport — le carnet de séances.
+   VOICE: un vestiaire calme et sérieux, on note ce qu'on a fait
+   IDEA: l'écorché d'atelier : un mannequin sur son socle, son dos dans le miroir, et les muscles du jour qui restent éclairés
+   PICTURE: l'image entière, les séances posées dans le vide à gauche, une ligne lumineuse vers le muscle
+   COLOUR and TYPE: noir prune, néon rouge (pecs), violet (dos), bleu (jambes) comme les lumières de la scène ; Barlow Condensed, Barlow
+   LAYOUT: la scène à l'échelle de l'écran, séances à gauche, calendrier en coin qui s'agrandit */
+:root{color-scheme:dark;
+--night:#19131a;--glass:rgba(16,11,20,.74);--glass-2:rgba(255,255,255,.05);--glass-3:rgba(255,255,255,.09);
+--line:rgba(255,255,255,.12);--line-2:rgba(255,255,255,.22);
+--ink:#f3eef2;--muted:#b7aab8;--pecs:#ff4f73;--dos:#a77bff;--jambes:#4f9dff;--course:#ffb547;--autre:#9aa0a6;--c:#ff4f73}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--night);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+body{overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.skip{position:absolute;left:-999px;top:8px;z-index:90;background:var(--night);padding:8px 12px;border-radius:8px}
+.skip:focus{left:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- la scène, à l'échelle de l'écran (proportions de l'image) ---------- */
+.scene{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
+.stage{position:relative;width:min(100vw,calc(100dvh * 1672 / 941));aspect-ratio:1672/941;container-type:inline-size;font-size:clamp(12px,1.02cqw,17px)}
+.calque{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sombre,.lit,.devant{opacity:0;transition:opacity .55s ease;pointer-events:none}
+.lignes{pointer-events:none;overflow:visible}
+.zones{z-index:2}
+#ligne-avant{z-index:3}
+.zones path{fill:transparent;stroke:transparent;cursor:pointer;outline:none}
+/* survol : aperçu des muscles de la séance */
+.stage[data-hover]:not([data-hover=""]) .sombre{opacity:.55}
+.stage[data-hover=pecs] .lit[data-s=pecs],.stage[data-hover=dos] .lit[data-s=dos],.stage[data-hover=jambes] .lit[data-s=jambes]{opacity:1}
+/* séance ouverte : seuls ses muscles gardent leurs couleurs */
+.stage[data-open]:not([data-open=""]) .sombre{opacity:1}
+.stage[data-open=pecs] .lit[data-s=pecs],.stage[data-open=dos] .lit[data-s=dos],.stage[data-open=jambes] .lit[data-s=jambes]{opacity:1}
+.stage[data-open=dos] .devant{opacity:1}
+.stage[data-open=dos] .lit[data-s=dos]{transition-delay:0s}
+
+/* la ligne vers le muscle */
+.trait{fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--c))}
+.trait.halo{stroke-width:9;opacity:.18;filter:none}
+.point{fill:var(--c);filter:drop-shadow(0 0 6px var(--c))}
+.anneau{fill:none;stroke:var(--c);stroke-width:2;opacity:.8;transform-box:fill-box;transform-origin:center;animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{from{transform:scale(.6);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.trace{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:trace .7s cubic-bezier(.3,.6,.2,1) forwards}
+@keyframes trace{to{stroke-dashoffset:0}}
+
+/* barre du haut */
+.bar{position:absolute;z-index:6;top:2.2%;left:2.4%;right:2.4%;display:flex;align-items:center;gap:.9em;flex-wrap:wrap}
+.bar h1{font-size:2.3em;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);text-shadow:0 0 18px rgba(255,79,115,.35)}
+.grow{flex:1}
+.pill{color:var(--ink);text-decoration:none;min-height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 15px;border-radius:999px;font-weight:600;font-size:15px;background:rgba(16,11,20,.6);border:1px solid var(--line-2);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pill:hover{border-color:#fff}
+.pill svg{width:16px;height:16px;fill:currentColor}
+
+/* ---------- les séances, dans le vide à gauche de l'image ---------- */
+.seances{position:absolute;z-index:5;left:2.4%;top:13%;bottom:5%;width:30%;display:flex;flex-direction:column;gap:.7em}
+.tab{--c:var(--pecs);text-align:left;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:14px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:.85em 1em;display:grid;gap:.15em;transition:border-color .2s,background .2s,opacity .3s}
+.tab:hover{background:rgba(26,18,32,.82);border-color:var(--line-2);border-left-color:var(--c)}
+.tab .t{display:flex;align-items:baseline;gap:.6em}
+.tab h2{font-size:1.85em;text-transform:uppercase;letter-spacing:.04em}
+.tab .m{color:var(--muted);font-size:.92em}
+.tab .last{font-size:.86em;color:var(--muted)}
+.tab .last b{color:var(--c);font-weight:600}
+.dot{width:.6em;height:.6em;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:none;align-self:center}
+.seances.ouvert .tab:not(.actif){display:none}
+
+/* la séance ouverte */
+.panneau{--c:var(--pecs);flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:14px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden}
+.panneau .head{display:flex;align-items:center;gap:.7em;padding:.85em 1em .6em}
+.panneau .head h2{font-size:2.2em;text-transform:uppercase;letter-spacing:.04em}
+.panneau .head .grow{flex:1}
+.close{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-2);background:transparent;font-size:20px;line-height:1;display:grid;place-items:center}
+.close:hover{border-color:#fff}
+.muscles{display:flex;flex-wrap:wrap;gap:.4em;padding:0 1em .7em}
+.muscles span{font-size:.85em;padding:.15em .7em;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.corps{overflow-y:auto;padding:0 1em 1em;display:grid;gap:.9em;align-content:start;scrollbar-width:thin}
+form.note{display:grid;gap:.5em;padding:.8em;border-radius:12px;background:var(--glass-2);border:1px solid var(--line)}
+form.note label{font-size:.85em;color:var(--muted);font-weight:500}
+form.note .row{display:flex;gap:.6em;align-items:end;flex-wrap:wrap}
+input[type=date],select,textarea{background:rgba(0,0,0,.35);border:1px solid var(--line-2);border-radius:10px;padding:.5em .7em;font-size:15px}
+input[type=date]{min-height:40px}
+textarea{width:100%;min-height:6.5em;resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.btn{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--c);background:var(--c);color:#14090f;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-2)}
+.msg{font-size:.85em;color:var(--muted);min-height:1.2em;margin:0}
+.histo h3{font-size:1.3em;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:.2em 0 .5em}
+.entree{padding:.65em .8em;border-radius:10px;background:var(--glass-2);border:1px solid var(--line);display:grid;gap:.2em}
+.entree+.entree{margin-top:.5em}
+.entree .d{display:flex;align-items:center;gap:.5em;font-size:.85em;color:var(--c);font-weight:600}
+.entree .d .grow{flex:1}
+.entree p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.suppr{border:0;background:none;color:var(--muted);font-size:.82em;min-height:32px;padding:0 6px;text-decoration:underline}
+.suppr:hover{color:var(--ink)}
+.vide{color:var(--muted);font-size:.92em;margin:0}
+
+.indice{position:absolute;z-index:4;left:50%;bottom:2.4%;transform:translateX(-50%);margin:0;font-size:.82em;letter-spacing:.18em;text-transform:uppercase;color:rgba(243,238,242,.55);pointer-events:none;transition:opacity .4s}
+.stage[data-open]:not([data-open=""]) .indice{opacity:0}
+
+/* ---------- calendrier ---------- */
+.cal{position:fixed;z-index:20;right:16px;bottom:16px}
+.mini{display:grid;gap:6px;width:230px;padding:12px 12px 10px;border-radius:16px;border:1px solid var(--line-2);background:rgba(16,11,20,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-align:left;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.mini:hover{border-color:#fff}
+.mini .mh{display:flex;justify-content:space-between;align-items:baseline;font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:17px;text-transform:capitalize}
+.mini .mh small{font-family:Barlow,sans-serif;font-size:12px;color:var(--muted);text-transform:none}
+.grille{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.mini .grille span{aspect-ratio:1;display:grid;place-items:center;font-size:11px;color:var(--muted);border-radius:6px;position:relative}
+.mini .grille .wk{aspect-ratio:auto;font-size:10px;opacity:.7}
+.mini .grille .on{color:var(--ink);background:color-mix(in srgb,var(--c) 30%,transparent);box-shadow:inset 0 0 0 1px var(--c)}
+.mini .grille .now{outline:1px solid #fff}
+.voile-cal{position:fixed;inset:0;z-index:30;background:rgba(5,3,8,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}
+.grand{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:20px;border:1px solid var(--line-2);background:rgba(18,12,22,.94);box-shadow:0 30px 80px rgba(0,0,0,.6);padding:clamp(16px,3vw,26px);display:grid;gap:14px;transform-origin:bottom right;animation:ouvre .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes ouvre{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.grand .gh{display:flex;align-items:center;gap:10px}
+.grand .gh h2{font-size:30px;text-transform:capitalize;flex:1}
+.nav{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-2);background:transparent;font-size:18px}
+.nav:hover{border-color:#fff}
+.grand .grille{gap:6px}
+.grand .wk{font-size:12px;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.08em}
+.jour{min-height:74px;border-radius:10px;border:1px solid var(--line);background:var(--glass-2);padding:5px 6px;text-align:left;display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.jour:hover{border-color:var(--line-2)}
+.jour.hors{opacity:.35}
+.jour.now{border-color:#fff}
+.jour.sel{background:var(--glass-3);border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.jour .n{font-size:13px;font-weight:600;color:var(--muted)}
+.jour .tg{font-size:11px;font-weight:600;border-radius:5px;padding:0 5px;background:color-mix(in srgb,var(--c) 28%,transparent);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+.detail h3{font-size:22px;text-transform:capitalize}
+.legende{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legende span{display:inline-flex;align-items:center;gap:6px}
+.legende i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.outils{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+
+/* voile noir : arrivée depuis le banc du Centre de contrôle et retour */
+.veil{position:fixed;inset:0;z-index:70;background:#07040b;opacity:0;pointer-events:none}
+.js-arrive .veil{animation:veil-out .8s ease-out both}
+@keyframes veil-out{from{opacity:1}to{opacity:0}}
+.js-arrive .base{animation:settle 1.5s cubic-bezier(.2,.7,.1,1) both}
+@keyframes settle{from{transform:scale(1.06)}to{transform:none}}
+.js-arrive .seances{animation:rise 1s cubic-bezier(.2,.8,.2,1) .25s both}
+@keyframes rise{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+
+/* ---------- petit écran : la scène en haut, les séances dessous ---------- */
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  .scene{display:block;min-height:0}
+  .stage{width:100vw;font-size:15px}
+  .bar{top:8px;left:10px;right:10px;gap:8px}
+  .bar h1{font-size:24px}
+  .pill{min-height:38px;padding:0 12px;font-size:14px}
+  .pill.home span{display:none}
+  .indice{display:none}
+  .lignes{display:none}
+  .seances{position:static;width:auto;padding:14px 14px 0;font-size:15px}
+  .tab h2{font-size:26px}
+  .panneau{flex:none}
+  .panneau .head h2{font-size:28px}
+  .corps{overflow:visible}
+  .cal{position:static;width:100%;padding:14px 14px 28px}
+  .mini{width:100%}
+  .jour{min-height:56px}
+  .jour .tg{font-size:10px;padding:0 3px}
+}
+@media (prefers-reduced-motion:reduce){.sombre,.lit,.devant{transition:none}.anneau,.trace,.grand,.js-arrive .veil,.js-arrive .base,.js-arrive .seances{animation:none}.trace{stroke-dashoffset:0}}
