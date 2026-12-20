@@ -22,12 +22,14 @@ button{cursor:pointer}
 /* ---------- la scène, à l'échelle de l'écran (proportions de l'image) ---------- */
 .scene{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
 .stage{position:relative;width:min(100vw,calc(100dvh * 1672 / 941));aspect-ratio:1672/941;container-type:inline-size;font-size:clamp(12px,1.02cqw,17px)}
+.plan{position:absolute;inset:0}
 .calque{position:absolute;inset:0;width:100%;height:100%;display:block}
 .sombre,.lit,.devant{opacity:0;transition:opacity .55s ease;pointer-events:none}
 .lignes{pointer-events:none;overflow:visible}
 .zones{z-index:2}
 #ligne-avant{z-index:3}
-.zones path{fill:transparent;stroke:transparent;cursor:pointer;outline:none}
+.zones path{fill:transparent;stroke:transparent;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.raccourcis{display:none}
 /* survol : aperçu des muscles de la séance */
 .stage[data-hover]:not([data-hover=""]) .sombre{opacity:.55}
 .stage[data-hover=pecs] .lit[data-s=pecs],.stage[data-hover=dos] .lit[data-s=dos],.stage[data-hover=jambes] .lit[data-s=jambes]{opacity:1}
@@ -137,7 +139,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--c);box-s
 /* ---------- petit écran : la scène en haut, les séances dessous ---------- */
 @media (max-width:760px), (max-aspect-ratio:1/1){
   .scene{display:block;min-height:0}
-  .stage{width:100vw;font-size:15px}
+  /* l'image est recadrée sur le mannequin et le miroir (x 640–1420, y 20–880 de l'image) pour qu'ils soient assez grands au doigt */
+  .stage{width:100vw;font-size:15px;aspect-ratio:780/860;overflow:hidden}
+  .plan{inset:auto;width:214.36%;height:109.42%;left:-82.05%;top:-2.33%}
+  .raccourcis{display:flex;width:100%;gap:8px;padding:12px 14px 0}
+  .raccourcis button{--c:var(--pecs);flex:1 1 0;min-height:46px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,var(--night));color:var(--ink);font:600 17px "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0}
+  .raccourcis button[aria-pressed=true]{background:var(--c);color:#14090f}
+  .mini .grille span{aspect-ratio:auto;height:30px}
   .bar{top:8px;left:10px;right:10px;gap:8px}
     .pill{min-height:38px;padding:0 12px;font-size:14px}
   .pill.home span{display:none}

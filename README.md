@@ -10,6 +10,8 @@ Mon carnet de séances, ouvert depuis le banc de musculation du Centre de contr�
 - **Le carnet** : dans chaque séance, on écrit le résumé de ce qu'on a fait, avec sa date. Les séances notées s'affichent sous le formulaire.
 - **Le calendrier**, en bas à droite, montre le mois en cours. Un clic l'agrandit : on y voit les séances de chaque jour et on peut en inscrire (Pecs, Dos, Jambes, Course à pied, Autre). « Exporter » et « Importer » permettent de sauvegarder le carnet ou de le passer d'un appareil à l'autre.
 
+Sur téléphone, l'image est recadrée sur le mannequin et le miroir pour qu'on puisse toucher les muscles, et trois boutons Pecs / Dos / Jambes sous l'image ouvrent aussi les séances ; la séance s'affiche sous l'image, puis le calendrier.
+
 Les séances sont gardées **dans le navigateur** (localStorage) : elles ne se synchronisent pas toutes seules entre l'ordinateur et le téléphone, d'où l'export / import.
 
 ## Fichiers

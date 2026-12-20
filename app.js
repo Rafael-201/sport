@@ -33,6 +33,9 @@ function buildZones() {
   svg.innerHTML = S.data.seances.map((s) => `<path d="${esc(s.zone)}" data-s="${esc(s.id)}" role="button" tabindex="0" aria-label="Séance ${esc(s.nom)}"></path>`).join("");
 }
 let lineT;
+function renderRaccourcis() {
+  $("#raccourcis").innerHTML = S.data.seances.map((x) => `<button data-act="go" data-s="${esc(x.id)}" style="--c:${esc(x.couleur)}" aria-pressed="${S.open === x.id}">${esc(x.titre)}</button>`).join("");
+}
 function setOpen(id) {
   if (id && !seance(id)) id = "";
   const changed = id !== S.open;
@@ -40,6 +43,8 @@ function setOpen(id) {
   stage.dataset.open = id;
   stage.dataset.hover = "";
   renderSeances();
+  renderRaccourcis();
+  if (changed && id && narrow.matches) setTimeout(() => $("#seances").scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: "start" }), 60);
   if (changed && id && !reduced.matches) {
     // la séance glisse en place, puis la ligne se trace depuis sa position finale
     const b = $("#seances"); b.classList.add("entre"); setTimeout(() => b.classList.remove("entre"), 600);
@@ -165,6 +170,7 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.act;
   if (a === "calbg" && e.target !== b) return;
   if (a === "close") go("");
+  else if (a === "go") go(S.open === b.dataset.s ? "" : b.dataset.s);
   else if (a === "suppr") {
     const ent = S.carnet.find((x) => x.id === b.dataset.id);
     if (!ent) return;
@@ -224,8 +230,9 @@ addEventListener("pageshow", (ev) => { if (ev.persisted) veil.getAnimations().fo
 /* ---------- petit écran : les séances et le calendrier passent sous l'image ---------- */
 function place() {
   const sec = $("#seances"), cal = $("#cal"), scene = document.querySelector(".scene");
-  if (narrow.matches) { if (sec.parentElement !== scene) stage.after(sec); if (cal.previousElementSibling !== sec) sec.after(cal); }
-  else if (sec.parentElement !== stage) { stage.append(sec); scene.append(cal); }
+  const rac = $("#raccourcis");
+  if (narrow.matches) { if (sec.parentElement !== scene) { stage.after(rac); rac.after(sec); } if (cal.previousElementSibling !== sec) sec.after(cal); }
+  else if (sec.parentElement !== stage) { stage.append(rac); stage.append(sec); scene.append(cal); }
   drawLine(false);
 }
 narrow.addEventListener("change", place);
