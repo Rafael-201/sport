@@ -57,7 +57,7 @@ button{cursor:pointer}
 .seances{position:absolute;z-index:5;left:2.4%;top:12%;bottom:5%;width:30%;display:flex;flex-direction:column}
 .seances[hidden]{display:none}
 /* la séance ouverte */
-.panneau{--c:var(--pecs);flex:0 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-left:3px solid var(--c);border-radius:0;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden}
+.panneau{--c:var(--pecs);flex:0 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:0;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden}
 .panneau .head{display:flex;align-items:center;gap:.7em;padding:.85em 1em .6em}
 .panneau .head h2{font-size:2.2em;text-transform:uppercase;letter-spacing:.04em}
 .panneau .head .grow{flex:1}
