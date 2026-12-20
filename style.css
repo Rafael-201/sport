@@ -126,6 +126,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--c);box-s
 .legende span{display:inline-flex;align-items:center;gap:6px}
 .legende i{width:10px;height:10px;border-radius:3px;background:var(--c)}
 .outils{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.sync{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+.sync-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.etat{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.etat i,.mini .sy{width:8px;height:8px;border-radius:50%;background:#6b6370;flex:none;display:inline-block}
+.etat.ok i,.mini .sy.ok{background:#62d69d;box-shadow:0 0 8px #62d69d}
+.etat.busy i,.etat.wait i,.mini .sy.busy,.mini .sy.wait{background:#ffb547;animation:clign 1s ease-in-out infinite alternate}
+.etat.err i,.mini .sy.err{background:#ff5d6c}
+.etat.err span{color:#ffb3ba}
+.mini .sy{margin-left:6px;vertical-align:middle}
+.mini .sy.off{display:none}
+@keyframes clign{to{opacity:.35}}
+#syncform input[type=text],#syncform input[type=password]{width:100%;min-height:42px;background:rgba(0,0,0,.35);border:1px solid var(--line-2);border-radius:0;padding:.5em .7em;font-size:15px}
 
 /* voile noir : arrivée depuis le banc du Centre de contrôle et retour */
 .veil{position:fixed;inset:0;z-index:70;background:#07040b;opacity:0;pointer-events:none}

@@ -12,7 +12,19 @@ Mon carnet de séances, ouvert depuis le banc de musculation du Centre de contr�
 
 Sur téléphone, l'image est recadrée sur le mannequin et le miroir pour qu'on puisse toucher les muscles, et trois boutons Pecs / Dos / Jambes sous l'image ouvrent aussi les séances ; la séance s'affiche sous l'image, puis le calendrier.
 
-Les séances sont gardées **dans le navigateur** (localStorage) : elles ne se synchronisent pas toutes seules entre l'ordinateur et le téléphone, d'où l'export / import.
+Les séances sont gardées **dans le navigateur** (localStorage), et peuvent se **synchroniser** entre l'ordinateur et le téléphone.
+
+## Synchronisation entre appareils
+
+Le carnet est rangé dans le fichier `carnet.json` d'un dépôt GitHub **privé** (`Rafael-201/sport-carnet`), pour que les séances ne soient pas publiques.
+
+- Il faut une clé d'accès GitHub « fine-grained », limitée à ce seul dépôt, avec le droit **Contents : Read and write** et rien d'autre.
+- Dans le grand calendrier : **Activer la synchronisation**, puis coller la clé. Une fois par appareil et par navigateur. La clé reste dans ce navigateur ; elle ne doit être collée nulle part ailleurs.
+- Le site se synchronise à l'ouverture, quand on revient sur l'onglet, et juste après chaque ajout ou suppression. Le point vert du petit calendrier indique que tout est à jour ; orange : en cours ; rouge : un problème, expliqué dans le grand calendrier (clé expirée, pas de connexion…).
+- Si les deux appareils modifient le carnet, les séances s'additionnent. Une suppression se propage aussi : la séance reste dans le fichier, vide et marquée « supprimée ».
+- Quand la clé expire : en créer une nouvelle, puis **Réglages** dans le grand calendrier, sur chaque appareil.
+
+« Exporter » et « Importer » restent disponibles pour une sauvegarde à part.
 
 ## Fichiers
 

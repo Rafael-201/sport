@@ -2,6 +2,7 @@
    La scène (data/scene.json) : trois séances, chacune avec ses muscles éclairés, un contour cliquable et un point
    d'arrivée pour la ligne. Le carnet (les séances notées) est gardé dans ce navigateur (localStorage). */
 {
+document.documentElement.classList.add("js-arrive");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
@@ -23,8 +24,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S.carnet)); ret
 const types = () => [...(S.data ? S.data.seances : []), ...EXTRA];
 const typeOf = (id) => types().find((t) => t.id === id) || EXTRA[1];
 const seance = (id) => (S.data ? S.data.seances.find((s) => s.id === id) : null);
-const entriesOf = (id) => S.carnet.filter((e) => e.seance === id).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
-const entriesOn = (d) => S.carnet.filter((e) => e.date === d).sort((a, b) => a.t - b.t);
+const vivants = () => S.carnet.filter((e) => !e.supprime);
+const entriesOf = (id) => vivants().filter((e) => e.seance === id).sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+const entriesOn = (d) => vivants().filter((e) => e.date === d).sort((a, b) => a.t - b.t);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- la scène ---------- */
@@ -112,9 +114,9 @@ function dayColor(d) { const es = entriesOn(d); if (!es.length) return ""; const
 function renderCal() {
   const box = $("#cal"), now = new Date(), m = new Date(now.getFullYear(), now.getMonth(), 1), today = ymd(now);
   const days = monthDays(m).filter((d, i) => i < 35 || d.getMonth() === m.getMonth());
-  const nMonth = S.carnet.filter((e) => e.date.startsWith(`${m.getFullYear()}-${pad(m.getMonth() + 1)}`)).length;
+  const nMonth = vivants().filter((e) => e.date.startsWith(`${m.getFullYear()}-${pad(m.getMonth() + 1)}`)).length;
   let html = `<button class="mini" data-act="calopen" aria-label="Ouvrir le calendrier des séances">
-    <span class="mh"><span>${esc(m.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }))}</span><small>${nMonth} séance${nMonth > 1 ? "s" : ""}</small></span>
+    <span class="mh"><span>${esc(m.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }))}</span><small>${nMonth} séance${nMonth > 1 ? "s" : ""}<i class="sy ${Sy.cfg ? esc(Sy.etat) : "off"}" title="Synchronisation"></i></small></span>
     <span class="grille">${WK.map((w) => `<span class="wk">${w}</span>`).join("")}${days.map((d) => {
       const k = ymd(d), c = dayColor(k), inM = d.getMonth() === m.getMonth();
       return `<span class="${c ? "on" : ""} ${k === today ? "now" : ""}" style="${c ? `--c:${c}` : ""}${inM ? "" : ";visibility:hidden"}">${d.getDate()}</span>`;
@@ -138,20 +140,127 @@ function renderCal() {
           <div class="row"><button class="btn" type="submit">Inscrire le ${esc(shortDate(sel))}</button><p class="msg" aria-live="polite"></p></div>
         </form>
       </div>
-      <div class="outils"><span>Les séances sont gardées dans ce navigateur.</span><button class="btn ghost" data-act="export">Exporter</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importer<input type="file" accept="application/json,.json" id="import" class="sr"></label></div>
+      ${syncHtml()}
+      <div class="outils"><button class="btn ghost" data-act="export">Exporter</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importer<input type="file" accept="application/json,.json" id="import" class="sr"></label><span>Pour une sauvegarde à part, ou sans synchronisation.</span></div>
     </div></div>`;
   }
   box.innerHTML = html;
   if (S.cal.open) { const g = box.querySelector(".grand"); if (g && !g.contains(document.activeElement)) g.querySelector(".close").focus({ preventScroll: true }); }
 }
 
+/* ---------- synchronisation (dépôt GitHub privé) ----------
+   Le carnet est rangé dans un fichier carnet.json d'un dépôt privé (par défaut Rafael-201/sport-carnet).
+   La clé d'accès (jeton GitHub limité à ce dépôt, droit « Contents » en lecture et écriture) est saisie une fois
+   par appareil et reste dans ce navigateur. Chaque séance porte une date de mise à jour (maj) : on garde la plus
+   récente de chaque côté ; une suppression est une séance marquée « supprime », pour qu'elle se propage aussi. */
+const SYNC_KEY = "sport-sync", FICHIER = "carnet.json", DEPOT = "Rafael-201/sport-carnet";
+const Sy = { cfg: (() => { try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); return c && c.depot && c.cle ? c : null; } catch (e) { return null; } })(), sha: null, etat: "off", msg: "", at: 0, form: false, busy: false, again: false };
+if (Sy.cfg) Sy.etat = "wait";
+function nettoie(list) {
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && typeof x.seance === "string")
+    .map((x) => ({ id: String(x.id || uid()), date: x.date, seance: x.seance, texte: typeof x.texte === "string" ? x.texte : "", t: Number(x.t) || Date.now(), maj: Number(x.maj) || Number(x.t) || 0, ...(x.supprime ? { supprime: true } : {}) }));
+}
+function fusion(a, b) {
+  const m = new Map();
+  [...a, ...b].forEach((x) => { const o = m.get(x.id); if (!o || (Number(x.maj) || Number(x.t) || 0) > (Number(o.maj) || Number(o.t) || 0)) m.set(x.id, x); });
+  return [...m.values()];
+}
+const signature = (list) => JSON.stringify([...list].sort((x, y) => x.id.localeCompare(y.id)).map((x) => [x.id, x.maj || x.t, !!x.supprime]));
+const b64 = (str) => { const by = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < by.length; i += 0x8000) s += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${Sy.cfg.depot}${path}`, { cache: "no-store", ...opts, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${Sy.cfg.cle}`, "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) } });
+  return r;
+}
+function erreur(r) {
+  if (r.status === 401) return "Clé refusée : elle a expiré ou a été mal copiée.";
+  if (r.status === 403) return "Accès refusé : la clé doit avoir le droit « Contents : Read and write » sur ce dépôt.";
+  if (r.status === 404) return "Dépôt introuvable, ou la clé n'a pas accès à ce dépôt.";
+  return `GitHub a répondu ${r.status}.`;
+}
+async function lire() {
+  const r = await gh(`/contents/${FICHIER}`);
+  if (r.status === 404) {
+    const rr = await gh("");
+    if (!rr.ok) throw new Error(erreur(rr));
+    Sy.sha = null; return [];
+  }
+  if (!r.ok) throw new Error(erreur(r));
+  const j = await r.json(); Sy.sha = j.sha;
+  const d = JSON.parse(unb64(j.content || "") || "{}");
+  return nettoie(Array.isArray(d) ? d : d.seances);
+}
+async function ecrire(list) {
+  const body = { message: `Carnet : mise à jour du ${ymd(new Date())}`, content: b64(JSON.stringify({ app: "sport", version: 2, maj: new Date().toISOString(), seances: list }, null, 1)) };
+  if (Sy.sha) body.sha = Sy.sha;
+  const r = await gh(`/contents/${FICHIER}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) return false; // modifié ailleurs entre-temps : on relit et on recommence
+  if (!r.ok) throw new Error(erreur(r));
+  const j = await r.json(); Sy.sha = j.content && j.content.sha; return true;
+}
+async function syncNow() {
+  if (!Sy.cfg) return;
+  if (Sy.busy) { Sy.again = true; return; }
+  Sy.busy = true; Sy.etat = "busy"; renderSyncEtat();
+  try {
+    for (let essai = 0; essai < 3; essai++) {
+      const distant = await lire();
+      const avant = signature(S.carnet);
+      const tout = fusion(S.carnet, distant);
+      if (signature(tout) !== avant) { S.carnet = tout; save(); renderSeances(); renderCal(); drawLine(false); }
+      if (signature(tout) === signature(distant) || await ecrire(tout)) break;
+    }
+    Sy.etat = "ok"; Sy.msg = ""; Sy.at = Date.now();
+  } catch (e) {
+    Sy.etat = "err"; Sy.msg = e && e.message && !/fetch|network|Load failed/i.test(e.message) ? e.message : "Pas de connexion : nouvel essai à la prochaine ouverture.";
+  } finally {
+    Sy.busy = false; renderSyncEtat();
+    if (Sy.again) { Sy.again = false; syncNow(); }
+  }
+}
+let syncT;
+function planSync() { if (!Sy.cfg) return; clearTimeout(syncT); syncT = setTimeout(syncNow, 900); }
+function etatTexte() {
+  if (!Sy.cfg) return "Synchronisation désactivée sur cet appareil";
+  if (Sy.etat === "busy" || Sy.etat === "wait") return "Synchronisation…";
+  if (Sy.etat === "err") return Sy.msg;
+  return `Synchronisé à ${new Date(Sy.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+function syncHtml() {
+  const on = !!Sy.cfg;
+  return `<div class="sync"><div class="sync-l"><span class="etat ${esc(Sy.etat)}" id="sync-etat"><i></i><span>${esc(etatTexte())}</span></span>
+    <span class="grow"></span>${on ? `<button class="btn ghost" data-act="syncnow">Synchroniser</button>` : ""}<button class="btn ghost" data-act="syncconf" aria-expanded="${Sy.form}">${on ? "Réglages" : "Activer la synchronisation"}</button></div>
+    ${Sy.form ? `<form class="note" id="syncform" style="--c:#ffffff">
+      <p class="vide">Tes séances sont rangées dans un dépôt GitHub <b>privé</b>. La clé d'accès est demandée une fois par appareil et reste dans ce navigateur. Ne la colle nulle part ailleurs.</p>
+      <label for="s-depot">Dépôt privé</label><input type="text" id="s-depot" name="depot" value="${esc(on ? Sy.cfg.depot : DEPOT)}" autocomplete="off" spellcheck="false" required>
+      <label for="s-cle">Clé d'accès GitHub${on ? " (laisse vide pour garder l'actuelle)" : ""}</label><input type="password" id="s-cle" name="cle" placeholder="${"github" + "_pat_…"}" autocomplete="off" spellcheck="false" ${on ? "" : "required"}>
+      <div class="row"><button class="btn" type="submit">Enregistrer et synchroniser</button>${on ? `<button class="btn ghost" type="button" data-act="syncoff">Désactiver sur cet appareil</button>` : ""}<p class="msg" aria-live="polite"></p></div>
+    </form>` : ""}</div>`;
+}
+function renderSyncEtat() {
+  const el = $("#sync-etat"); if (el) { el.className = `etat ${Sy.etat}`; el.lastElementChild.textContent = etatTexte(); }
+  const d = $("#cal .mini .sy"); if (d) d.className = `sy ${Sy.cfg ? Sy.etat : "off"}`;
+}
+function configureSync(f) {
+  const depot = f.depot.value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$|\/$/g, ""), cle = f.cle.value.trim(), msg = f.querySelector(".msg");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(depot)) { msg.textContent = "Écris le dépôt sous la forme propriétaire/nom."; return; }
+  const garde = Sy.cfg && Sy.cfg.cle;
+  if (!cle && !garde) { msg.textContent = "Colle la clé d'accès."; return; }
+  Sy.cfg = { depot, cle: cle || garde }; Sy.sha = null;
+  try { localStorage.setItem(SYNC_KEY, JSON.stringify(Sy.cfg)); } catch (e) { msg.textContent = "Ce navigateur refuse d'enregistrer la clé."; return; }
+  Sy.form = false; renderCal(); syncNow();
+}
+
 /* ---------- actions ---------- */
 function addEntry(date, seanceId, texte) {
-  S.carnet.push({ id: uid(), date, seance: seanceId, texte: texte.trim(), t: Date.now() });
-  return save();
+  const now = Date.now();
+  S.carnet.push({ id: uid(), date, seance: seanceId, texte: texte.trim(), t: now, maj: now });
+  const ok = save(); planSync(); return ok;
 }
 document.addEventListener("submit", (e) => {
-  const f = e.target; if (!f.matches("form.note")) return; e.preventDefault();
+  const f = e.target;
+  if (f.id === "syncform") { e.preventDefault(); configureSync(f); return; }
+  if (!f.matches("form.note")) return; e.preventDefault();
   const texte = f.texte.value.trim(), msg = f.querySelector(".msg");
   if (!texte) { msg.textContent = "Écris d'abord le résumé."; f.texte.focus(); return; }
   if (f.dataset.cal) {
@@ -175,12 +284,17 @@ document.addEventListener("click", (e) => {
     const ent = S.carnet.find((x) => x.id === b.dataset.id);
     if (!ent) return;
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Confirmer la suppression"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Supprimer"; } }, 4000); return; }
-    S.carnet = S.carnet.filter((x) => x.id !== ent.id); save(); renderSeances(); renderCal(); drawLine(false);
+    // la séance reste dans le carnet, marquée « supprimée », pour que la suppression se synchronise aussi
+    S.carnet = S.carnet.map((x) => x.id === ent.id ? { id: x.id, date: x.date, seance: x.seance, texte: "", t: x.t, maj: Date.now(), supprime: true } : x);
+    save(); planSync(); renderSeances(); renderCal(); drawLine(false);
   }
   else if (a === "calopen") { S.cal.open = true; S.cal.mois = new Date(new Date().getFullYear(), new Date().getMonth(), 1); S.cal.sel = ymd(new Date()); renderCal(); }
   else if (a === "calclose" || a === "calbg") { S.cal.open = false; renderCal(); $("#cal .mini").focus({ preventScroll: true }); }
   else if (a === "mois") { const m = S.cal.mois; S.cal.mois = new Date(m.getFullYear(), m.getMonth() + Number(b.dataset.d), 1); renderCal(); }
   else if (a === "jour") { S.cal.sel = b.dataset.d; const d = fromYmd(b.dataset.d); if (d.getMonth() !== S.cal.mois.getMonth()) S.cal.mois = new Date(d.getFullYear(), d.getMonth(), 1); renderCal(); }
+  else if (a === "syncconf") { Sy.form = !Sy.form; renderCal(); }
+  else if (a === "syncnow") syncNow();
+  else if (a === "syncoff") { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Confirmer"; return; } try { localStorage.removeItem(SYNC_KEY); } catch (err) {} Sy.cfg = null; Sy.sha = null; Sy.etat = "off"; Sy.msg = ""; Sy.form = false; renderCal(); }
   else if (a === "export") {
     const blob = new Blob([JSON.stringify({ app: "sport", version: 1, exporte: new Date().toISOString(), seances: S.carnet }, null, 1)], { type: "application/json" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
@@ -193,13 +307,10 @@ document.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0]; if (!file) return;
   try {
     const d = JSON.parse(await file.text()), list = Array.isArray(d) ? d : d.seances;
-    const ids = new Set(S.carnet.map((x) => x.id)); let n = 0;
-    (Array.isArray(list) ? list : []).forEach((x) => {
-      if (x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && typeof x.seance === "string" && typeof x.texte === "string" && !ids.has(x.id)) {
-        S.carnet.push({ id: String(x.id || uid()), date: x.date, seance: x.seance, texte: x.texte, t: Number(x.t) || Date.now() }); n++;
-      }
-    });
-    save(); renderSeances(); renderCal();
+    const before = vivants().length;
+    S.carnet = fusion(S.carnet, nettoie(list));
+    const n = Math.max(0, vivants().length - before);
+    save(); planSync(); renderSeances(); renderCal();
     const m = $("#cal .detail .msg"); if (m) m.textContent = `${n} séance${n > 1 ? "s" : ""} importée${n > 1 ? "s" : ""}.`;
   } catch (err) { const m = $("#cal .detail .msg"); if (m) m.textContent = "Ce fichier n'a pas pu être lu."; }
 });
@@ -215,6 +326,7 @@ addEventListener("hashchange", () => setOpen(location.hash.slice(1)));
 addEventListener("popstate", () => setOpen(location.hash.slice(1)));
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => drawLine(false), 80); });
 addEventListener("storage", (e) => { if (e.key === KEY) { S.carnet = load(); renderSeances(); renderCal(); drawLine(false); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Sy.cfg && Date.now() - (Sy.at || 0) > 20000) syncNow(); });
 
 /* ---------- arrivée et retour : comme les autres sites, en passant par le noir ---------- */
 const veil = $("#veil");
@@ -241,6 +353,7 @@ place();
 /* ---------- démarrage ---------- */
 fetch("data/scene.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
   S.data = d; buildZones(); renderCal();
+  if (Sy.cfg) syncNow();
   setOpen(location.hash.slice(1));
 }).catch(() => { const b = $("#seances"); b.hidden = false; b.innerHTML = `<p class="vide">La scène n'a pas pu se charger. Recharge la page.</p>`; });
 }
